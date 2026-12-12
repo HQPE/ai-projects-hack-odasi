@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hack Odası</title>
+<meta name="description" content="Gece yarısı odanda bir CTF makinesi çözdüğün küçük bir piksel oyun. Terminal, ipuçları, üç flag.">
+<style>
+:root{--night:#141221;--ink:#e9e4f2;--muted:#a59fb8;--green:#7ee07a;--blue:#6fb3ff;--amber:#ffcf6b;--red:#ff7b7b;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,"DejaVu Sans Mono",Menlo,monospace;--sans:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--night);color:var(--ink);font:15px/1.5 var(--sans);overflow:hidden}
+#app{height:100%;display:grid;grid-template-rows:auto 1fr auto}
+.top{display:flex;align-items:center;gap:14px;padding:10px 16px;flex-wrap:wrap}
+.top h1{margin:0;font:700 18px var(--mono);letter-spacing:.02em}
+.top h1 span{color:var(--green)}
+.flags{display:flex;gap:8px;margin-left:auto}
+.flag{font:12px var(--mono);padding:3px 9px;border-radius:999px;border:1px solid #3a3550;color:var(--muted)}
+.flag.got{border-color:var(--green);color:var(--green)}
+.top button{font:13px var(--sans);color:var(--ink);background:#252038;border:1px solid #3a3550;border-radius:8px;padding:5px 11px;cursor:pointer}
+.top button:hover{border-color:var(--muted)}
+#stage{position:relative;display:grid;place-items:center;min-height:0}
+#cv{image-rendering:pixelated;max-width:100%;max-height:100%;cursor:default}
+.bottom{padding:6px 16px 12px;color:var(--muted);font-size:13px;text-align:center;min-height:30px}
+#tip{position:fixed;pointer-events:none;background:#f3eedf;color:#2a2238;font:12px var(--sans);padding:3px 8px;border-radius:5px;opacity:0;transition:opacity .1s;z-index:30}
+#say{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:min(560px,92%);background:#f3eedf;color:#2a2238;border-radius:10px;padding:10px 14px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s}
+#say.on{opacity:1}
+#say b{display:block;font-size:13px;color:#6a5a88;margin-bottom:2px}
+#say code{font:13px var(--mono);background:#e4ddc8;padding:0 4px;border-radius:3px}
+
+/* terminal */
+#term{position:fixed;inset:0;display:none;place-items:center;background:rgba(8,7,14,.6);z-index:20}
+#term.on{display:grid}
+.win{width:min(860px,96vw);height:min(560px,86vh);background:#0b0f13;border:1px solid #2a3340;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.6);display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+.bar{display:flex;align-items:center;gap:8px;padding:7px 10px;background:#161c24;font:12px var(--mono);color:#8b98a8}
+.bar i{width:11px;height:11px;border-radius:50%;display:inline-block}
+.bar .t{flex:1;text-align:center}
+.bar button{font:12px var(--sans);background:none;border:1px solid #2a3340;color:#8b98a8;border-radius:6px;padding:2px 8px;cursor:pointer}
+#out{overflow-y:auto;padding:10px 14px 14px;font:14px/1.45 var(--mono);color:#d7e0e6;white-space:pre-wrap;word-break:break-word}
+#out .p-u{color:var(--green);font-weight:700} #out .p-h{color:var(--blue);font-weight:700} #out .p-r{color:var(--red);font-weight:700}
+#out .dim{color:#7d8b99} #out .ok{color:var(--green)} #out .warn{color:var(--amber)} #out .err{color:var(--red)} #out .hl{color:var(--amber);font-weight:700}
+#out .flagline{color:#0b0f13;background:var(--green);padding:0 4px;font-weight:700}
+.line{display:flex;gap:0}
+#in{flex:1;background:transparent;border:0;outline:0;color:#d7e0e6;font:14px/1.45 var(--mono);padding:0;caret-color:var(--green);min-width:40px}
+
+/* defter ve son */
+.modal{position:fixed;inset:0;display:none;place-items:center;background:rgba(8,7,14,.6);z-index:25}
+.modal.on{display:grid}
+.paper{width:min(480px,92vw);max-height:86vh;overflow:auto;background:#f3eedf;color:#2a2238;border-radius:8px;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.6);background-image:repeating-linear-gradient(transparent 0 27px,#d9d1bb 27px 28px);font-size:15px;line-height:28px}
+.paper h2{margin:0 0 4px;font:700 20px var(--sans);line-height:28px}
+.paper ul{list-style:none;padding:0;margin:0}
+.paper li{padding-left:24px;position:relative}
+.paper li::before{content:"□";position:absolute;left:0;color:#8f86a3}
+.paper li.done{color:#6a6380;text-decoration:line-through}
+.paper li.done::before{content:"✓";color:#2f8a4a;text-decoration:none}
+.paper .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;line-height:1.4}
+.paper button,.paper a.btn{font:600 14px var(--sans);border:2px solid #2a2238;background:transparent;color:#2a2238;border-radius:999px;padding:6px 14px;cursor:pointer;text-decoration:none}
+.paper button.primary{background:#2a2238;color:#f3eedf}
+.paper p{margin:0}
+.paper code{font:13px var(--mono);background:#e4ddc8;padding:0 4px;border-radius:3px}
+.big{font:700 30px var(--mono);color:#2f8a4a;line-height:1.2;margin:4px 0 8px}
+@media (max-width:600px){.top h1{font-size:15px}#out{font-size:12.5px}#in{font-size:12.5px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top">
+    <h1><span>&gt;_</span> Hack Odası</h1>
+    <div class="flags" aria-label="Bulunan flagler">
+      <span class="flag" id="f-user">user.txt</span><span class="flag" id="f-root">root.txt</span><span class="flag" id="f-bonus">bonus</span>
+    </div>
+    <button id="bNote" type="button">Defter</button>
+    <button id="bSound" type="button" aria-pressed="false">Ses: kapalı</button>
+  </div>
+  <main id="stage"><canvas id="cv" width="384" height="216" aria-label="Gece yarısı bir oda: masa, bilgisayar, kedi, kitaplık, pencere"></canvas><div id="say" role="status" aria-live="polite"></div></main>
+  <div class="bottom" id="hintline">Odadaki eşyalara tıkla. İşe bilgisayardan başla.</div>
+</div>
+<div id="tip"></div>
+
+<div id="term" role="dialog" aria-label="Terminal">
+  <div class="win">
+    <div class="bar"><i style="background:#ff5f56"></i><i style="background:#ffbd2e"></i><i style="background:#27c93f"></i><span class="t" id="ttitle">hope@kali: ~</span><button id="tClose" type="button">Kapat (Esc)</button></div>
+    <div id="out" tabindex="-1"><div id="log"></div><div class="line"><span id="ps"></span><input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Komut"></div></div>
+  </div>
+</div>
+
+<div class="modal" id="note"><div class="paper">
+  <h2>Gece notları</h2>
+  <p style="color:#6a6380">Hedef: <code>10.10.42.7</code> (Fırın)</p>
+  <ul id="steps"></ul>
+  <div class="row"><button id="nClose" type="button" class="primary">Kapat</button></div>
+</div></div>
+
+<div class="modal" id="end"><div class="paper">
+  <h2>Oda çözüldü</h2>
+  <div class="big" id="endFlags">2/3 flag</div>
+  <p id="endText"></p>
+  <div class="row"><a class="btn" href="https://github.com/HQPE/TryHackMe_Writeups" target="_blank" rel="noopener">Gerçek writeup'lar</a><button id="eClose" type="button" class="primary">Odaya dön</button></div>
+</div></div>
+
+<script>
+"use strict";
+/* ================== durum ================== */
+const IP = "10.10.42.7";
+const FLAGS = {user:"FLAG{yedekler_herkese_acik_kalmasin}", root:"FLAG{find_ile_root_oldun}", bonus:"FLAG{simit_mama_istiyor}"};
+const S = {scanned:false, sv:false, web:false, comment:false, robots:false, gobuster:false, yedek:false, notes:false, decoded:false,
+  ssh:false, user:false, sudol:false, root:false, rootFlag:false, bonus:false, hints:0, start:Date.now(), ended:false, catTyped:false};
+const STEPS = [
+  ["scanned", "Hedefi tara: hangi kapılar açık?"],
+  ["web", "Web sitesine bak"],
+  ["yedek", "Gizli klasörü bul"],
+  ["notes", "Unutulmuş notu oku"],
+  ["decoded", "Kodlanmış şifreyi çöz"],
+  ["ssh", "Sunucuya gir"],
+  ["user", "user.txt"],
+  ["sudol", "Neleri yönetici olarak çalıştırabildiğine bak"],
+  ["root", "Yetkini yükselt"],
+  ["rootFlag", "root.txt"],
+  ["bonus", "Bonus: Simit'in sakladığı şey"],
+];
+
+/* ================== ses (isteğe bağlı) ================== */
+let AC = null, soundOn = false;
+function beep(f=880, d=.03, v=.025, type="square"){
+  if (!soundOn) return;
+  try { AC = AC || new (window.AudioContext||window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.value = f; g.gain.value = v; o.connect(g); g.connect(AC.destination); o.start(); g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + d); o.stop(AC.currentTime + d + .02); } catch(e){}
+}
+const keyClick = () => beep(1400 + Math.random()*500, .015, .012);
+const purr = () => { if (!soundOn) return; for (let i=0;i<6;i++) setTimeout(()=>beep(55+Math.random()*10,.18,.05,"sawtooth"), i*190); };
+document.getElementById("bSound").onclick = e => { soundOn = !soundOn; e.target.textContent = "Ses: " + (soundOn ? "açık" : "kapalı"); e.target.setAttribute("aria-pressed", soundOn); beep(660,.08,.03,"sine"); };
+
+/* ================== sahne ================== */
+const cv = document.getElementById("cv"), c = cv.getContext("2d");
+const W = 384, H = 216;
+function fit(){ const st = document.getElementById("stage"); const s = Math.max(1, Math.floor(Math.min(st.clientWidth / W, st.clientHeight / H) * 4) / 4); cv.style.width = (W*s)+"px"; cv.style.height = (H*s)+"px"; }
+addEventListener("resize", fit);
+const R = (x,y,w,h,col) => { c.fillStyle = col; c.fillRect(x|0,y|0,w|0,h|0); };
+const rnd = (a => () => (a = (a*1664525 + 1013904223) >>> 0) / 4294967296)(42);
+const STARS = Array.from({length:22}, () => [24 + rnd()*80, 24 + rnd()*36, rnd()]);
+const CITY = []; { let x = 24; while (x < 104) { const w = 6 + (rnd()*10|0), h = 10 + (rnd()*26|0); CITY.push([x, w, h, Array.from({length:24}, () => rnd())]); x += w + 1; } }
+const BOOKS = []; for (let sh = 0; sh < 4; sh++) { let x = 333; while (x < 369) { const w = 3 + (rnd()*3|0); BOOKS.push([x, sh, w, 14 + (rnd()*6|0), ["#7a4a5e","#3f6a7a","#8a7a3a","#4a5a8a","#6a3a3a","#3a6a4a","#a06a3a"][rnd()*7|0]]); x += w + (rnd()<.2?2:0); } }
+let T = 0, hover = null, catState = {walk:0, typing:0};
+
+function drawRoom(){
+  // duvar ve zemin
+  R(0,0,W,H,"#2a2440"); for (let y = 0; y < 150; y += 8) R(0,y,W,1,"#2e2846");
+  R(0,150,W,66,"#3a2d36"); for (let x = 0; x < W; x += 24) R(x,150,1,66,"#33272f"); R(0,150,W,2,"#4a3a44");
+  // halı
+  R(90,184,220,20,"#4a3550"); R(94,187,212,14,"#5a4060"); for (let x = 100; x < 300; x += 10) R(x,193,5,2,"#6c4e72");
+  // pencere
+  R(20,20,88,76,"#4a3a5a"); R(24,24,80,68,"#121a36");
+  const g = c.createLinearGradient(0,24,0,92); g.addColorStop(0,"#0e1430"); g.addColorStop(1,"#263160"); c.fillStyle = g; c.fillRect(24,24,80,68);
+  for (const [x,y,p] of STARS) if (Math.sin(T/30 + p*20) > -.6) R(x,y,1,1,p > .7 ? "#fff" : "#9aa6d8");
+  // ay
+  c.fillStyle = "#f4ecc8"; c.beginPath(); c.arc(88,36,7,0,7); c.fill(); c.fillStyle = "#18204a"; c.beginPath(); c.arc(85,34,6,0,7); c.fill();
+  for (const [x,w,h,lit] of CITY) { R(x,92-h,w,h,"#0b0f22"); let k = 0;
+    for (let yy = 92-h+3; yy < 90; yy += 4) for (let xx = x+1; xx < x+w-1; xx += 3) { const on = lit[k++ % lit.length] > .72 && Math.sin(T/200 + lit[k%lit.length]*50) > -.3; if (on) R(xx,yy,1,2,"#ffd27a"); } }
+  R(62,24,3,68,"#4a3a5a"); R(24,56,80,3,"#4a3a5a"); R(18,94,92,4,"#5a4a6a");
+  // perde
+  R(12,16,10,84,"#5a3a5a"); R(106,16,10,84,"#5a3a5a"); R(10,14,108,3,"#2a2030");
+  // poster
+  R(126,26,38,46,"#1a1a2a"); R(128,28,34,42,"#0f2a1f"); c.font = "6px monospace"; c.fillStyle = "#7ee07a";
+  c.fillText("> _", 131, 38); c.fillText("try", 131, 48); c.fillText("harder", 131, 56); R(131,60,26,1,"#2e6a3a"); R(131,63,18,1,"#2e6a3a");
+  // kitaplık
+  R(326,30,50,128,"#4a3328"); R(329,33,44,122,"#2c2020");
+  for (let sh = 0; sh < 4; sh++) R(329,58+sh*30-1,44,3,"#5a4030");
+  for (const [x,sh,w,h,col] of BOOKS) { const by = 57 + sh*30; R(x,by-h,w,h,col); R(x,by-h+2,w,1,"rgba(255,255,255,.15)"); }
+  // küçük kaktüs saksı kitaplıkta
+  R(360,140,8,8,"#c06a3a"); R(362,132,4,8,"#5a9a4a"); R(360,135,2,3,"#5a9a4a");
+  // masa
+  R(118,130,214,6,"#7a5340"); R(118,136,214,3,"#5a3c2e"); R(124,139,6,46,"#5a3c2e"); R(320,139,6,46,"#5a3c2e"); R(124,160,202,3,"#4a3226");
+  // sandalye
+  R(196,150,46,6,"#2c2a3a"); R(200,118,38,34,"#34324a"); R(203,121,32,28,"#3e3c58"); R(217,156,4,24,"#2c2a3a"); R(204,178,30,3,"#2c2a3a");
+  // lamba
+  R(150,126,14,4,"#3a3a4a"); R(156,104,2,22,"#3a3a4a"); R(150,98,16,8,"#e8c070"); R(152,96,12,3,"#f0d090");
+  // defter
+  R(132,124,18,6,"#8a3a3a"); R(133,125,16,4,"#f0e8d0"); R(140,124,1,6,"#6a2a2a");
+  // monitör
+  R(168,70,80,54,"#1b1b26"); R(171,73,74,48,"#071510");
+  drawScreen(171,73,74,48);
+  R(204,124,10,4,"#1b1b26"); R(196,127,26,3,"#24242f");
+  // yapışkan not
+  R(237,66,12,12,"#f2d65a"); R(239,69,8,1,"#8a7a2a"); R(239,72,6,1,"#8a7a2a"); R(239,75,7,1,"#8a7a2a");
+  // klavye
+  R(176,128,56,4,"#2c2c3a"); for (let i = 0; i < 12; i++) R(178+i*4.5,129,3,1, catState.typing && ((T/3|0)+i)%5===0 ? "#7ee07a" : "#4a4a5a");
+  // fare
+  R(238,128,6,4,"#2c2c3a");
+  // çay
+  R(254,120,10,10,"#d8d0c0"); R(264,122,3,5,"#d8d0c0"); R(255,121,8,2,"#8a4a2a");
+  for (let i = 0; i < 3; i++) { const yy = 116 - ((T/6 + i*5) % 14); R(257 + Math.sin((T+i*20)/10)*1.5, yy, 1, 2, "rgba(255,255,255,.35)"); }
+  drawCat();
+  // lamba ışığı
+  const lg = c.createRadialGradient(158,110,4,158,120,110); lg.addColorStop(0,"rgba(255,210,130,.22)"); lg.addColorStop(1,"rgba(255,210,130,0)"); c.fillStyle = lg; c.fillRect(40,20,260,190);
+  // ekran ışığı
+  const sg = c.createRadialGradient(208,98,4,208,110,80); sg.addColorStop(0,"rgba(120,230,150,.10)"); sg.addColorStop(1,"rgba(120,230,150,0)"); c.fillStyle = sg; c.fillRect(120,40,180,150);
+  // vurgu
+  if (hover) { c.strokeStyle = "rgba(255,240,200,.75)"; c.lineWidth = 1; c.setLineDash([2,2]); c.strokeRect(hover.x-1.5, hover.y-1.5, hover.w+3, hover.h+3); c.setLineDash([]); }
+}
+const SCREEN_LINES = Array.from({length:30}, () => [rnd()*40+8, rnd() < .25 ? "#6fb3ff" : (rnd() < .15 ? "#ffcf6b" : "#7ee07a")]);
+function drawScreen(x,y,w,h){
+  const off = (T/8|0);
+  for (let i = 0; i < 9; i++) { const [len, col] = SCREEN_LINES[(i+off) % SCREEN_LINES.length]; R(x+3, y+3+i*5, i===8 ? 4 : len, 2, i===8 ? (T%40<20 ? col : "transparent") : col); }
+  R(x, y, w, 1, "rgba(255,255,255,.05)");
+}
+// gri British Shorthair: masada ekmek gibi yatıyor
+function drawCat(){
+  const x = 278, y = 108;
+  const onKb = catState.typing > 0;
+  const cx = onKb ? 196 : x;
+  const breath = Math.sin(T/22) > 0 ? 0 : 1;
+  const body = "#8f9ba8", dark = "#76828f", light = "#a4afba";
+  // kuyruk
+  const tw = Math.sin(T/14) * 2;
+  R(cx+30, y+17, 8, 4, dark); R(cx+36+tw*.3, y+12, 4, 7, dark);
+  // gövde
+  R(cx+4, y+10+breath, 30, 14-breath, body); R(cx+2, y+14, 34, 10, body); R(cx+6, y+9+breath, 24, 2, light);
+  // patiler
+  R(cx+4, y+22, 7, 3, light); R(cx+13, y+22, 7, 3, light);
+  // baş
+  R(cx-2, y+2, 20, 16, body); R(cx-3, y+6, 22, 10, body); R(cx, y+1, 16, 2, light);
+  // kulaklar
+  R(cx-1, y-2, 5, 4, dark); R(cx+12, y-2, 5, 4, dark); R(cx, y-1, 3, 2, "#c9a3a6"); R(cx+13, y-1, 3, 2, "#c9a3a6");
+  // gözler (uyuyor ya da açık)
+  const awake = onKb || catState.walk > 0 || (hover && hover.id === "cat");
+  if (awake) { R(cx+2, y+7, 4, 4, "#d8892c"); R(cx+10, y+7, 4, 4, "#d8892c"); R(cx+3, y+8, 2, 3, "#2a1d12"); R(cx+11, y+8, 2, 3, "#2a1d12"); }
+  else { R(cx+2, y+9, 4, 1, "#4a5260"); R(cx+10, y+9, 4, 1, "#4a5260"); }
+  R(cx+7, y+11, 2, 1, "#6f6a76");
+  // zzz
+  if (!awake) { c.font = "6px monospace"; c.fillStyle = "rgba(220,220,255," + (.4 + .4*Math.sin(T/20)) + ")"; c.fillText("z", cx+20, y-2 - (T/10%6)); c.fillText("z", cx+25, y-8 - (T/10%6)); }
+}
+
+/* ================== tıklanabilir eşyalar ================== */
+const SPOTS = [
+  {id:"note", x:236, y:65, w:14, h:14, label:"Yapışkan not"},
+  {id:"pc", x:166, y:68, w:84, h:66, label:"Bilgisayar"},
+  {id:"cat", x:272, y:102, w:44, h:28, label:"Simit"},
+  {id:"tea", x:252, y:114, w:16, h:18, label:"Çay"},
+  {id:"book", x:130, y:122, w:22, h:10, label:"Defter"},
+  {id:"poster", x:126, y:26, w:38, h:46, label:"Poster"},
+  {id:"shelf", x:326, y:30, w:50, h:128, label:"Kitaplık"},
+  {id:"window", x:20, y:20, w:88, h:76, label:"Pencere"},
+  {id:"lamp", x:148, y:94, w:20, h:36, label:"Lamba"},
+];
+const tip = document.getElementById("tip");
+function spotAt(ev){
+  const r = cv.getBoundingClientRect(); const x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height;
+  return SPOTS.find(s => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h) || null;
+}
+cv.addEventListener("mousemove", ev => { hover = spotAt(ev); cv.style.cursor = hover ? "pointer" : "default";
+  if (hover) { tip.textContent = hover.label; tip.style.left = (ev.clientX + 12) + "px"; tip.style.top = (ev.clientY + 12) + "px"; tip.style.opacity = 1; } else tip.style.opacity = 0; });
+cv.addEventListener("mouseleave", () => { hover = null; tip.style.opacity = 0; });
+cv.addEventListener("click", ev => { const s = spotAt(ev); if (s) use(s.id); });
+
+let sayTimer = 0;
+function say(who, html, ms=6500){ const el = document.getElementById("say"); el.innerHTML = (who ? `<b>${who}</b>` : "") + html; el.classList.add("on"); clearTimeout(sayTimer); sayTimer = setTimeout(() => el.classList.remove("on"), ms); }
+
+function use(id){
+  beep(520,.04,.02,"sine");
+  switch(id){
+    case "pc": openTerm(); break;
+    case "note": say("Yapışkan not", "Kendi el yazın: <i>“Önce bak, sonra dokun. <code>nmap</code> ile başla. Takılırsan terminale <code>ipucu</code> yaz.”</i>"); break;
+    case "cat": catClick(); break;
+    case "tea": say("Çay", ["Demli, şekersiz. Gece daha uzun.", "Çay soğumuş. Yine de içiyorsun.", "Bardağın dibinde bir yaprak: <i>“Web sitelerinin kaynak kodunda yorum satırı unutulur.”</i>"][Math.min(2, (S._tea = (S._tea||0) + 1) - 1)]); break;
+    case "book": openNote(); break;
+    case "poster": say("Poster", "<i>try harder</i>. Altına kurşun kalemle eklemişsin: “<code>==</code> ile biten garip yazılar çoğu zaman base64'tür.”"); break;
+    case "shelf": say("Kitaplık", S.ssh ? "Bir kitabın arasından not düşüyor: “Linux'ta yetki yükseltmenin ilk adımı: <code>sudo -l</code>. Çıkan programı GTFOBins'te ara.”" : "Web güvenliği kitabında bir sayfa katlanmış: “Arama motorlarından gizlenen yollar <code>robots.txt</code> dosyasına yazılır. Sen de bak.”"); break;
+    case "window": say("Pencere", ["Şehir uyuyor. Bir tek senin odanda ışık yanıyor.", "Karşı apartmanda biri de ekran başında. Belki o da bir oda çözüyor.", "Yağmur başlamak üzere."][(T/400|0) % 3]); break;
+    case "lamp": say("Lamba", "Sarı ışık gözünü yormuyor. İyi ki almışsın."); break;
+  }
+}
+function catClick(){
+  purr();
+  if (!S.ssh) { say("Simit", "Simit bir gözünü açıp mırladı. Klavyeye bakıyor ama şimdilik kalkmaya üşeniyor."); return; }
+  if (!S.catTyped) {
+    S.catTyped = true; catState.typing = 120;
+    say("Simit", "Simit esneyip klavyenin üstüne yürüdü… ve bir şeyler yazdı!");
+    setTimeout(() => { openTerm(); typeAuto("ls -a /home/ayse"); }, 900);
+  } else say("Simit", "Simit yine klavyenin yanına kıvrıldı. Az önce yazdığı komut işine yaradı mı?");
+}
+
+/* ================== dosya sistemleri ================== */
+const KALI = {"/home/hope": {
+  "notlar.txt": "Bu geceki oda: Fırın\nHedef IP: 10.10.42.7\nGörev: user.txt ve root.txt\n\nAraçlar: nmap, curl, gobuster, ssh, base64\nwordlist: ~/wordlists/common.txt",
+  "wordlists": {"common.txt": "admin\nbackup\nyedek\nimages\nlogin\npanel\npersonel-paneli\nrobots.txt\nuploads\n(… 4600 satır daha)"},
+}};
+const TGT = {
+  "/home/ayse": {
+    "user.txt": FLAGS.user,
+    ".bash_history": "ls\ncat tarif.txt\nsudo -l\nsudo find /var/www -name '*.bak'\nexit",
+    ".kedi_mamasi": "Simit buraya mama saklamış.\n" + FLAGS.bonus,
+    "tarif.txt": "Gevrek simit (40 adet)\n- 1 kg un, 2 su bardağı su, 1 paket maya\n- pekmezli suya batır, susama bula\n- 220 derecede 18 dakika",
+  },
+  "/root": {"root.txt": FLAGS.root},
+  "/etc": {"passwd": "root:x:0:0:root:/root:/bin/bash\nwww-data:x:33:33::/var/www:/usr/sbin/nologin\nayse:x:1000:1000:Ayşe,,,:/home/ayse:/bin/bash"},
+  "/var/www/html": {"index.html": "(web sitesi)", "robots.txt": "User-agent: *\nDisallow: /yedek/"},
+};
+function getDir(fs, path){ return fs[path]; }
+function resolve(cwd, p){
+  if (!p || p === "~") return home();
+  if (p.startsWith("~")) p = home() + p.slice(1);
+  let parts = (p.startsWith("/") ? p : cwd + "/" + p).split("/").filter(Boolean), out = [];
+  for (const x of parts) { if (x === ".") continue; if (x === "..") out.pop(); else out.push(x); }
+  return "/" + out.join("/");
+}
+function lookup(fs, path){
+  if (fs[path]) return {dir: fs[path]};
+  for (const d of Object.keys(fs)) { if (path.startsWith(d + "/")) { let node = fs[d]; for (const part of path.slice(d.length+1).split("/")) { if (node && typeof node === "object" && part in node) node = node[part]; else return null; } return typeof node === "object" ? {dir: node} : {file: node}; } }
+  const kids = Object.keys(fs).filter(d => d.startsWith(path === "/" ? "/" : path + "/"));
+  if (kids.length) { const o = {}; for (const k of kids) { const name = k.slice(path === "/" ? 1 : path.length + 1).split("/")[0]; o[name] = {}; } return {dir: o}; }
+  return null;
+}
+
+/* ================== terminal ================== */
+const term = document.getElementById("term"), log = document.getElementById("log"), inp = document.getElementById("in"), ps = document.getElementById("ps"), outEl = document.getElementById("out");
+let host = "kali", user = "hope", cwd = "/home/hope", hist = [], hi = 0, pwMode = null, busy = false;
+const home = () => host === "kali" ? "/home/hope" : (user === "root" ? "/root" : "/home/ayse");
+function promptHTML(){
+  const path = cwd === home() ? "~" : (cwd.startsWith(home() + "/") ? "~" + cwd.slice(home().length) : cwd);
+  if (host === "kali") return `<span class="p-u">hope@kali</span>:<span class="p-h">${esc(path)}</span>$ `;
+  if (user === "root") return `<span class="p-r">root@firin</span>:<span class="p-h">${esc(path)}</span># `;
+  return `<span class="p-u">ayse@firin</span>:<span class="p-h">${esc(path)}</span>$ `;
+}
+function esc(s){ return String(s).replace(/[&<>]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[ch])); }
+function setPrompt(){ ps.innerHTML = pwMode ? esc(pwMode.label) : promptHTML(); document.getElementById("ttitle").textContent = host === "kali" ? "hope@kali: ~" : `${user}@firin (ssh)`; }
+function print(html, cls){ const d = document.createElement("div"); if (cls) d.className = cls; d.innerHTML = html; log.appendChild(d); outEl.scrollTop = outEl.scrollHeight; }
+const P = (t, cls) => print(esc(t), cls);
+function openTerm(){ term.classList.add("on"); setPrompt(); setTimeout(() => inp.focus(), 30); if (!log.childElementCount) intro(); }
+function closeTerm(){ term.classList.remove("on"); }
+document.getElementById("tClose").onclick = closeTerm;
+term.addEventListener("mousedown", e => { if (e.target === term) closeTerm(); });
+outEl.addEventListener("click", () => { if (!getSelection().toString()) inp.focus(); });
+addEventListener("keydown", e => { if (e.key === "Escape") { closeTerm(); closeModals(); } });
+
+function intro(){
+  print(`<span class="dim">Saat 01:12. Bu gecenin odası: </span><span class="hl">Fırın</span><span class="dim"> (${IP})</span>`);
+  print(`<span class="dim">Görev: makineye sız, </span>user.txt<span class="dim"> ve </span>root.txt<span class="dim"> dosyalarını bul. Komutlar için </span>help<span class="dim">, takılırsan </span>ipucu<span class="dim"> yaz.</span>`);
+  print("&nbsp;");
+}
+function typeAuto(cmd){
+  busy = true; inp.value = ""; let i = 0;
+  const t = setInterval(() => { inp.value += cmd[i++]; keyClick(); if (i >= cmd.length) { clearInterval(t); setTimeout(() => { busy = false; submit(); }, 250); } }, 140);
+}
+inp.addEventListener("keydown", e => {
+  if (busy) { e.preventDefault(); return; }
+  if (e.key === "Enter") { e.preventDefault(); submit(); return; }
+  if (e.key === "ArrowUp") { e.preventDefault(); if (hi > 0) inp.value = hist[--hi] || ""; return; }
+  if (e.key === "ArrowDown") { e.preventDefault(); if (hi < hist.length) inp.value = hist[++hi] || ""; return; }
+  if (e.key === "Tab") { e.preventDefault(); complete(); return; }
+  if (e.key === "l" && e.ctrlKey) { e.preventDefault(); log.innerHTML = ""; return; }
+  if (e.key.length === 1) keyClick();
+});
+function complete(){
+  const v = inp.value, parts = v.split(" "), last = parts[parts.length-1];
+  let cands;
+  if (parts.length === 1) cands = Object.keys(host === "kali" ? CMD_K : CMD_T);
+  else { const dirPath = last.includes("/") ? resolve(cwd, last.slice(0, last.lastIndexOf("/")+1) || "/") : cwd; const n = lookup(host === "kali" ? KALI : TGT, dirPath);
+    const pre = last.includes("/") ? last.slice(0, last.lastIndexOf("/")+1) : ""; cands = n && n.dir ? Object.keys(n.dir).map(k => pre + k) : []; }
+  const m = cands.filter(k => k.startsWith(last));
+  if (m.length === 1) { parts[parts.length-1] = m[0]; inp.value = parts.join(" ") + (parts.length === 1 ? " " : ""); }
+  else if (m.length > 1) { print(promptHTML() + esc(v)); P(m.join("  ")); }
+}
+function submit(){
+  const raw = inp.value; inp.value = "";
+  if (pwMode) { const pm = pwMode; pwMode = null; print(esc(pm.label)); pm.cb(raw); setPrompt(); return; }
+  print(promptHTML() + esc(raw));
+  const cmd = raw.trim(); if (!cmd) return;
+  hist.push(cmd); hi = hist.length;
+  run(cmd); setPrompt(); refresh();
+}
+function after(ms, fn){ busy = true; setTimeout(() => { busy = false; fn(); setPrompt(); refresh(); outEl.scrollTop = outEl.scrollHeight; }, ms); }
+
+/* ---------- komutlar ---------- */
+function args(cmd){ return cmd.match(/'[^']*'|"[^"]*"|\S+/g).map(a => a.replace(/^['"]|['"]$/g, "")); }
+function run(cmd){
+  // basit boru: echo X | base64 -d
+  if (cmd.includes("|")) { const [a, b] = cmd.split("|").map(s => s.trim());
+    if (/^echo\s/.test(a) && /^base64\s+(-d|--decode)/.test(b)) return b64(a.replace(/^echo\s+(-n\s+)?/,"").replace(/^['"]|['"]$/g,""));
+    P("Bu terminal sadece 'echo ... | base64 -d' borusunu tanıyor.", "dim"); return; }
+  const a = args(cmd), name = a[0];
+  const table = host === "kali" ? CMD_K : CMD_T;
+  if (table[name]) return table[name](a, cmd);
+  if (name === "sudo" && host !== "kali") return sudo(a, cmd);
+  P(`${name}: komut bulunamadı. Kullanılabilen komutlar için 'help' yaz.`, "err");
+}
+const COMMON = {
+  help: () => { if (host === "kali") P("Kendi makinen (kali):\n  nmap <ip>            açık kapıları tara (-sV ile sürümler)\n  curl <adres>         bir web sayfasını oku\n  gobuster dir -u <adres> -w <wordlist>   gizli klasör ara\n  ssh <kullanıcı>@<ip>  sunucuya bağlan\n  base64 -d <metin>    base64 çöz (ya da: echo <metin> | base64 -d)\n  ls, cd, cat, pwd, whoami, clear, history\n  ipucu                takıldıysan küçük bir yol göster\n  exit                 terminali kapat");
+    else P("Sunucudasın (firin):\n  ls [-a], cd, cat, pwd, whoami, id, history\n  sudo -l              yönetici olarak neleri çalıştırabildiğini gör\n  find ...             dosya ara\n  ipucu, clear\n  exit                 kendi makinene dön"); },
+  clear: () => { log.innerHTML = ""; },
+  pwd: () => P(cwd),
+  whoami: () => P(user === "root" ? "root" : (host === "kali" ? "hope" : "ayse")),
+  history: () => P(hist.map((h,i) => String(i+1).padStart(4) + "  " + h).join("\n")),
+  echo: (a, cmd) => P(cmd.replace(/^echo\s*/,"").replace(/^['"]|['"]$/g,"")),
+  ls: (a) => {
+    const all = a.includes("-a") || a.includes("-la") || a.includes("-al");
+    const target = a.slice(1).find(x => !x.startsWith("-"));
+    const fs = host === "kali" ? KALI : TGT, p = resolve(cwd, target || ".");
+    if (host !== "kali" && user !== "root" && p.startsWith("/root")) return P(`ls: '${target||p}' açılamıyor: Erişim reddedildi`, "err");
+    const n = lookup(fs, p); if (!n) return P(`ls: '${target}' bulunamadı`, "err"); if (n.file !== undefined) return P(target);
+    const names = Object.keys(n.dir).filter(k => all || !k.startsWith(".")).sort();
+    print((all ? ['<span class="p-h">.</span>','<span class="p-h">..</span>'] : []).concat(names.map(k => typeof n.dir[k] === "object" ? `<span class="p-h">${esc(k)}</span>` : (k.startsWith(".") ? `<span class="hl">${esc(k)}</span>` : esc(k)))).join("  ") || "&nbsp;");
+    if (all && p === "/home/ayse" && host !== "kali" && !S.bonus) say("Simit", "Simit gizli bir dosyanın adına patisiyle dokunuyor: <code>.kedi_mamasi</code>");
+  },
+  cd: (a) => { const fs = host === "kali" ? KALI : TGT, p = resolve(cwd, a[1]);
+    if (host !== "kali" && user !== "root" && p.startsWith("/root")) return P(`cd: ${a[1]}: Erişim reddedildi`, "err");
+    const n = lookup(fs, p); if (!n || n.file !== undefined) return P(`cd: ${a[1]}: Böyle bir klasör yok`, "err"); cwd = p; },
+  cat: (a) => {
+    if (!a[1]) return P("cat: dosya adı yaz. Örnek: cat notlar.txt", "dim");
+    const fs = host === "kali" ? KALI : TGT, p = resolve(cwd, a[1]);
+    if (host !== "kali" && user !== "root" && p.startsWith("/root")) { P(`cat: ${a[1]}: Erişim reddedildi`, "err"); if (!S.root) say("", "Bu dosyayı sadece root okuyabilir. Önce yetkini yükseltmen gerek."); return; }
+    const n = lookup(fs, p); if (!n) return P(`cat: ${a[1]}: Böyle bir dosya yok`, "err"); if (n.dir) return P(`cat: ${a[1]}: Bu bir klasör`, "err");
+    const txt = n.file;
+    for (const [k, f] of Object.entries(FLAGS)) if (txt.includes(f)) { print(esc(txt.replace(f, "")).trimEnd()); print(`<span class="flagline">${esc(f)}</span>`); got(k); return; }
+    P(txt);
+  },
+  base64: (a) => { if (!(a[1] === "-d" || a[1] === "--decode")) return P("Kullanım: base64 -d <metin>", "dim"); if (!a[2]) return P("base64: çözülecek metni yaz", "err"); b64(a[2]); },
+  ipucu: () => hint(),
+  hint: () => hint(),
+  id: () => P(user === "root" ? "uid=0(root) gid=0(root) groups=0(root)" : host === "kali" ? "uid=1000(hope) gid=1000(hope) groups=1000(hope),27(sudo)" : "uid=1000(ayse) gid=1000(ayse) groups=1000(ayse)"),
+  uname: () => P(host === "kali" ? "Linux kali 6.11.2-amd64 x86_64 GNU/Linux" : "Linux firin 5.15.0-91-generic x86_64 GNU/Linux"),
+  hostname: () => P(host === "kali" ? "kali" : "firin"),
+};
+function b64(s){
+  try { const t = decodeURIComponent(escape(atob(s.trim()))); P(t); if (t === "SimitFirini2026!" && !S.decoded) { S.decoded = true; say("", "Bu bir şifreye benziyor. Notta kimin şifresi olduğu yazıyordu."); } }
+  catch(e){ P("base64: geçersiz girdi", "err"); }
+}
+const CMD_K = Object.assign({}, COMMON, {
+  exit: () => closeTerm(),
+  sudo: () => P("[sudo] hope için parola: … Kendi makinende yönetici olmana gerek yok; hedef karşıdaki sunucu.", "dim"),
+  ping: (a) => { if (a[1] !== IP) return P(`ping: ${a[1]||""}: yanıt yok`, "err"); P(`PING ${IP} 56(84) bytes of data.`); after(700, () => P(`64 bytes from ${IP}: icmp_seq=1 ttl=63 time=48.2 ms\n64 bytes from ${IP}: icmp_seq=2 ttl=63 time=47.9 ms\n--- ${IP} ping statistics ---\n2 packets transmitted, 2 received, 0% packet loss`)); },
+  nmap: (a) => {
+    const ip = a.find(x => /^\d+\.\d+\.\d+\.\d+$/.test(x));
+    if (!ip) return P("Kullanım: nmap [-sV] <ip>   (hedef: " + IP + ")", "dim");
+    if (ip !== IP) return P(`Starting Nmap 7.94 …\nNote: Host seems down. Hedef ${IP} olmalı.`, "warn");
+    const sv = a.some(x => /^-s[VC]*V|-A$/.test(x) || x === "-sV" || x === "-sCV" || x === "-A");
+    P(`Starting Nmap 7.94 ( https://nmap.org ) …`, "dim");
+    after(1400, () => {
+      P(`Nmap scan report for ${IP}\nHost is up (0.048s latency).\nNot shown: 998 closed tcp ports (reset)\nPORT   STATE SERVICE${sv ? " VERSION" : ""}\n22/tcp open  ssh${sv ? "     OpenSSH 8.9p1 Ubuntu 3ubuntu0.6" : ""}\n80/tcp open  http${sv ? "    Apache httpd 2.4.52 ((Ubuntu))" : ""}\n\nNmap done: 1 IP address (1 host up) scanned in 9.81 seconds`);
+      S.scanned = true; if (sv) S.sv = true;
+      say("", "İki kapı açık: <b>22</b> (SSH, uzaktan giriş) ve <b>80</b> (web sitesi). SSH için kullanıcı adı ve şifre lazım; web sitesinden başla: <code>curl http://" + IP + "</code>");
+    });
+  },
+  curl: (a) => web(a.find(x => /^(https?:\/\/)?10\.10\.42\.7/.test(x)) || a[1]),
+  wget: (a) => web(a.find(x => /^(https?:\/\/)?10\.10\.42\.7/.test(x)) || a[1]),
+  gobuster: (a, cmd) => {
+    if (!/\bdir\b/.test(cmd) || !/-u\s+\S*10\.10\.42\.7/.test(cmd)) return P("Kullanım: gobuster dir -u http://" + IP + " -w wordlists/common.txt", "dim");
+    if (!/-w\s+\S*common\.txt/.test(cmd)) return P("Wordlist bulunamadı. Elindeki liste: wordlists/common.txt", "err");
+    P(`===============================================================\nGobuster v3.6\n===============================================================\n[+] Url:      http://${IP}\n[+] Wordlist: wordlists/common.txt\n===============================================================`, "dim");
+    after(1600, () => { P(`/images               (Status: 301) [Size: 313]\n/index.html           (Status: 200) [Size: 1842]\n/personel-paneli      (Status: 403) [Size: 277]\n/robots.txt           (Status: 200) [Size: 37]\n/yedek                (Status: 301) [Size: 312]\n===============================================================\nFinished`); S.gobuster = true; S.yedek = true;
+      say("", "<code>/yedek</code> klasörü erişime açık görünüyor (301). <code>/personel-paneli</code> kapalı (403)."); });
+  },
+  ssh: (a) => {
+    const m = (a[1] || "").match(/^([\w.-]+)@(.+)$/);
+    if (!m) return P("Kullanım: ssh <kullanıcı>@" + IP, "dim");
+    if (m[2] !== IP) return P(`ssh: connect to host ${m[2]} port 22: Connection timed out`, "err");
+    const u = m[1];
+    P(`${u}@${IP}'s password: (yazdıkların görünmez)`, "dim");
+    pwMode = {label: "password: ", cb: pw => {
+      after(600, () => {
+        if (u === "ayse" && pw === "SimitFirini2026!") {
+          S.ssh = true; host = "firin"; user = "ayse"; cwd = "/home/ayse";
+          P("Welcome to Ubuntu 22.04.3 LTS (GNU/Linux 5.15.0-91-generic x86_64)\n\nLast login: Fri Dec 11 23:58:02 2026 from 10.10.14.3", "ok");
+          say("", "İçerdesin! Etrafına bak: <code>ls</code>, sonra <code>cat</code>.");
+          catState.walk = 1;
+        } else { P("Permission denied, please try again.", "err"); if (u === "root") say("", "Root ile doğrudan giriş kapalı olabilir. Notta başka bir kullanıcı adı geçiyordu."); else if (u !== "ayse") say("", "Bu kullanıcı adı tutmadı. Bulduğun notta bir isim var mıydı?"); }
+      });
+    }};
+    setPrompt();
+    inp.type = "password"; const restore = () => { inp.type = "text"; inp.removeEventListener("keydown", once); }; const once = e => { if (e.key === "Enter") setTimeout(restore, 0); }; inp.addEventListener("keydown", once);
+  },
+  hydra: () => P("Bu odada kaba kuvvet işe yaramıyor: sunucu 5 denemeden sonra seni engelliyor. Daha akıllı bir yol ara.", "warn"),
+  john: () => P("Kırılacak bir hash yok. Aradığın şey başka türlü saklanmış olabilir.", "warn"),
+});
+function web(url){
+  if (!url) return P("Kullanım: curl http://" + IP + "/<yol>", "dim");
+  url = url.replace(/^https?:\/\//, ""); if (!url.startsWith(IP)) return P(`curl: (6) Could not resolve host: ${url.split("/")[0]}`, "err");
+  let path = url.slice(IP.length) || "/"; if (path === "") path = "/";
+  S.web = true;
+  const pages = {
+    "/": () => { S.comment = true; return `<!DOCTYPE html>\n<html lang="tr">\n<head><title>Fırın | Taze simit her sabah</title></head>\n<body>\n  <h1>Fırın</h1>\n  <p>Sabah 6'dan beri sıcak simit, poğaça ve çay.</p>\n  <img src="/images/simit.jpg">\n  <!-- Ayşe: personel paneli bitene kadar eski yedekleri robots.txt'den gizledim -->\n  <footer>© 2026 Fırın</footer>\n</body>\n</html>`; },
+    "/index.html": () => pages["/"](),
+    "/robots.txt": () => { S.robots = true; S.yedek = true; return "User-agent: *\nDisallow: /yedek/"; },
+    "/yedek": () => `<h1>Index of /yedek</h1>\n<a href="notlar.txt">notlar.txt</a>        2026-11-30 14:02   312\n<a href="menu-eski.pdf">menu-eski.pdf</a>     2026-10-02 09:11   88K`,
+    "/yedek/": () => pages["/yedek"](),
+    "/yedek/notlar.txt": () => { S.notes = true; S.yedek = true; return "Not (Ayşe):\nSSH kullanıcı adım: ayse\nGeçici şifremi unutmamak için kodlayıp buraya koydum, sonra silerim:\nU2ltaXRGaXJpbmkyMDI2IQ==\n\n- Unutma: yedek klasörünü kapat!"; },
+    "/yedek/menu-eski.pdf": () => "%PDF-1.4 … (eski menü: simit 15 TL, çay 10 TL)",
+    "/personel-paneli": () => "403 Forbidden\nYou don't have permission to access this resource.",
+    "/personel-paneli/": () => pages["/personel-paneli"](),
+    "/images": () => `<h1>Index of /images</h1>\n<a href="simit.jpg">simit.jpg</a>`,
+    "/images/": () => pages["/images"](),
+  };
+  const f = pages[path];
+  after(400, () => {
+    if (!f) { P(`<!DOCTYPE HTML>\n<title>404 Not Found</title>\n<h1>Not Found</h1>\n<p>The requested URL was not found on this server.</p>`, "dim"); return; }
+    const txt = f();
+    print(esc(txt).replace(/(&lt;!--.*?--&gt;)/g, '<span class="hl">$1</span>').replace(/(U2ltaXRGaXJpbmkyMDI2IQ==)/, '<span class="hl">$1</span>'));
+    if (path === "/" || path === "/index.html") say("", "HTML içinde bir yorum satırı var. Ayşe bir şeyi <code>robots.txt</code>'ye yazmış.");
+    if (path === "/robots.txt") say("", "Arama motorlarından gizlenen bir klasör: <code>/yedek/</code>. Gizlemek korumak demek değil.");
+    if (path.startsWith("/yedek/notlar")) say("", "Kullanıcı adı <b>ayse</b>. Şifre kodlanmış; sonundaki <code>==</code> tanıdık geldi mi?");
+  });
+}
+const CMD_T = Object.assign({}, COMMON, {
+  exit: () => { if (user === "root") { user = "ayse"; cwd = "/home/ayse"; P("exit", "dim"); return; } host = "kali"; user = "hope"; cwd = "/home/hope"; P("logout\nConnection to " + IP + " closed.", "dim"); },
+  find: (a, cmd) => { if (/-perm/.test(cmd)) return P("/usr/bin/passwd\n/usr/bin/mount\n/usr/bin/su\n/usr/bin/sudo\n/usr/bin/umount"); if (/-exec/.test(cmd)) return P("find: -exec ile bir kabuk açmak için yetkili çalışması gerekiyor. 'sudo' ile dene.", "dim"); P("./tarif.txt\n./user.txt"); },
+  sudo: (a, cmd) => sudo(a, cmd),
+});
+function sudo(a, cmd){
+  if (user === "root") return run(cmd.replace(/^sudo\s+/, ""));
+  if (a[1] === "-l") { S.sudol = true;
+    P(`Matching Defaults entries for ayse on firin:\n    env_reset, mail_badpass\n\nUser ayse may run the following commands on firin:\n    (root) NOPASSWD: /usr/bin/find`);
+    say("", "Ayşe <code>find</code> programını şifresiz root olarak çalıştırabiliyor. <code>find</code>'ın <code>-exec</code> seçeneği başka bir program açabilir… mesela bir kabuk."); return; }
+  if (a[1] === "find" || a[1] === "/usr/bin/find") {
+    if (/-exec\s+(\/bin\/|\/usr\/bin\/)?(sh|bash|dash)\b/.test(cmd)) {
+      S.root = true; user = "root"; cwd = "/root";
+      print('<span class="ok"># Artık root\'sun.</span>');
+      say("", "Root oldun! Hedefin klasörü: <code>/root</code>"); beep(880,.1,.03,"sine"); setTimeout(()=>beep(1320,.12,.03,"sine"),110); return; }
+    return P("./tarif.txt\n./user.txt\n(find çalıştı. -exec ile bir kabuk açmayı dene.)", "dim");
+  }
+  P(`Sorry, user ayse is not allowed to execute '${cmd.replace(/^sudo\s+/,"")}' as root on firin.`, "err");
+}
+
+/* ---------- ipucu ---------- */
+function hint(){
+  S.hints++;
+  const h = !S.scanned ? `Önce hedefi tara: nmap -sV ${IP}`
+    : !S.web ? `80. kapıda bir web sitesi var: curl http://${IP}`
+    : !S.yedek ? `Sayfanın kaynağındaki yorumu oku. robots.txt'ye bak: curl http://${IP}/robots.txt (ya da gobuster ile klasör ara)`
+    : !S.notes ? `/yedek/ klasörünün içine bak: curl http://${IP}/yedek/ ve bulduğun dosyayı oku`
+    : !S.decoded ? `== ile biten metin base64: base64 -d U2ltaXRGaXJpbmkyMDI2IQ==`
+    : !S.ssh ? `Kullanıcı adı ve şifre elinde: ssh ayse@${IP}`
+    : host === "kali" ? `Sunucuya geri bağlan: ssh ayse@${IP}`
+    : !S.user ? `ls yaz, sonra cat user.txt`
+    : !S.sudol ? `Yönetici olarak neleri çalıştırabildiğine bak: sudo -l`
+    : !S.root ? `find, -exec ile program çalıştırabilir (GTFOBins): sudo find . -exec /bin/sh \\; -quit`
+    : !S.rootFlag ? `cat /root/root.txt`
+    : !S.bonus ? `Gizli dosyalar 'ls -a' ile görünür. /home/ayse'ye bak. (Ya da Simit'e tıkla.)`
+    : `Hepsini buldun. Artık bu odanın writeup'ını yazabilirsin.`;
+  print(`<span class="warn">ipucu:</span> ${esc(h)}`);
+}
+
+/* ---------- flagler ve defter ---------- */
+function got(k){
+  const map = {user:"user", root:"rootFlag", bonus:"bonus"};
+  if (S[map[k]]) return; S[map[k]] = true;
+  document.getElementById("f-" + k).classList.add("got");
+  [660, 880, 1320].forEach((f,i) => setTimeout(() => beep(f,.12,.035,"sine"), i*120));
+  say("Flag bulundu", { user:"user.txt tamam. Şimdi sıra root'ta.", root:"root.txt tamam! Oda çözüldü.", bonus:"Simit'in mamasını buldun. Bonus flag senin." }[k]);
+  if (S.rootFlag && !S.ended) { S.ended = true; setTimeout(showEnd, 1800); }
+  else if (S.ended && k === "bonus") setTimeout(showEnd, 1200);
+  refresh();
+}
+function refresh(){
+  document.getElementById("steps").innerHTML = STEPS.map(([k,l]) => `<li class="${S[k] ? "done" : ""}">${esc(l)}</li>`).join("");
+  const next = STEPS.find(([k]) => !S[k]);
+  document.getElementById("hintline").textContent = S.rootFlag ? (S.bonus ? "Bütün flagleri buldun. Simit gurur duyuyor." : "Oda çözüldü. Bir bonus flag daha var; Simit bir şey saklıyor olabilir.") : next ? "Sıradaki: " + next[1].toLowerCase() : "";
+}
+function openNote(){ refresh(); document.getElementById("note").classList.add("on"); }
+function closeModals(){ document.querySelectorAll(".modal").forEach(m => m.classList.remove("on")); }
+document.getElementById("bNote").onclick = openNote;
+document.getElementById("nClose").onclick = closeModals;
+document.getElementById("eClose").onclick = () => { closeModals(); };
+document.querySelectorAll(".modal").forEach(m => m.addEventListener("mousedown", e => { if (e.target === m) closeModals(); }));
+function showEnd(){
+  closeTerm();
+  const n = ["user","rootFlag","bonus"].filter(k => S[k]).length;
+  const mins = Math.max(1, Math.round((Date.now() - S.start) / 60000));
+  document.getElementById("endFlags").textContent = `${n}/3 flag`;
+  document.getElementById("endText").innerHTML = `Süre: ${mins} dakika · ipucu: ${S.hints}<br>` +
+    (S.bonus ? "Bütün flagleri buldun. Simit klavyeden kalkmaya razı." : "Bir bonus flag daha var. Gizli dosyalar <code>ls -a</code> ile görünür; ya da Simit'e sor.") +
+    "<br>Bu gece öğrendiklerin: port taraması, robots.txt, açık bırakılmış yedekler, base64, SSH ve <code>sudo find</code> ile yetki yükseltme.";
+  document.getElementById("end").classList.add("on");
+}
+
+/* ================== döngü ================== */
+function loop(){
+  T++;
+  if (catState.typing > 0) catState.typing--;
+  if (catState.walk > 0) catState.walk = (catState.walk + 1) % 400;
+  drawRoom();
+  requestAnimationFrame(loop);
+}
+fit(); refresh(); setPrompt(); loop();
+if (typeof module !== "undefined") module.exports = {S};
+</script>
+</body>
+</html>
