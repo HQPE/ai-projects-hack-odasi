@@ -102,7 +102,7 @@ html,body{margin:0;height:100%;background:var(--night);color:var(--ink);font:15p
 "use strict";
 /* ================== durum ================== */
 const IP = "10.10.42.7";
-const FLAGS = {user:"FLAG{yedekler_herkese_acik_kalmasin}", root:"FLAG{find_ile_root_oldun}", bonus:"FLAG{simit_mama_istiyor}"};
+const FLAGS = {user:"FLAG{yedekler_herkese_acik_kalmasin}", root:"FLAG{find_ile_root_oldun}", bonus:"FLAG{loki_mama_istiyor}"};
 const S = {scanned:false, sv:false, web:false, comment:false, robots:false, gobuster:false, yedek:false, notes:false, decoded:false,
   ssh:false, user:false, sudol:false, root:false, rootFlag:false, bonus:false, hints:0, start:Date.now(), ended:false, catTyped:false};
 const STEPS = [
@@ -116,7 +116,7 @@ const STEPS = [
   ["sudol", "Neleri yönetici olarak çalıştırabildiğine bak"],
   ["root", "Yetkini yükselt"],
   ["rootFlag", "root.txt"],
-  ["bonus", "Bonus: Simit'in sakladığı şey"],
+  ["bonus", "Bonus: Loki'nin sakladığı şey"],
 ];
 
 /* ================== ses (isteğe bağlı) ================== */
@@ -234,7 +234,7 @@ function drawCat(){
 const SPOTS = [
   {id:"note", x:236, y:65, w:14, h:14, label:"Yapışkan not"},
   {id:"pc", x:166, y:68, w:84, h:66, label:"Bilgisayar"},
-  {id:"cat", x:272, y:102, w:44, h:28, label:"Simit"},
+  {id:"cat", x:272, y:102, w:44, h:28, label:"Loki"},
   {id:"tea", x:252, y:114, w:16, h:18, label:"Çay"},
   {id:"book", x:130, y:122, w:22, h:10, label:"Defter"},
   {id:"poster", x:126, y:26, w:38, h:46, label:"Poster"},
@@ -271,12 +271,12 @@ function use(id){
 }
 function catClick(){
   purr();
-  if (!S.ssh) { say("Simit", "Simit bir gözünü açıp mırladı. Klavyeye bakıyor ama şimdilik kalkmaya üşeniyor."); return; }
+  if (!S.ssh) { say("Loki", "Loki bir gözünü açıp mırladı. Klavyeye bakıyor ama şimdilik kalkmaya üşeniyor."); return; }
   if (!S.catTyped) {
     S.catTyped = true; catState.typing = 120;
-    say("Simit", "Simit esneyip klavyenin üstüne yürüdü… ve bir şeyler yazdı!");
+    say("Loki", "Loki esneyip klavyenin üstüne yürüdü… ve bir şeyler yazdı!");
     setTimeout(() => { openTerm(); typeAuto("ls -a /home/ayse"); }, 900);
-  } else say("Simit", "Simit yine klavyenin yanına kıvrıldı. Az önce yazdığı komut işine yaradı mı?");
+  } else say("Loki", "Loki yine klavyenin yanına kıvrıldı. Az önce yazdığı komut işine yaradı mı?");
 }
 
 /* ================== dosya sistemleri ================== */
@@ -288,7 +288,7 @@ const TGT = {
   "/home/ayse": {
     "user.txt": FLAGS.user,
     ".bash_history": "ls\ncat tarif.txt\nsudo -l\nsudo find /var/www -name '*.bak'\nexit",
-    ".kedi_mamasi": "Simit buraya mama saklamış.\n" + FLAGS.bonus,
+    ".loki_mamasi": "Loki buraya mama saklamış.\n" + FLAGS.bonus,
     "tarif.txt": "Gevrek simit (40 adet)\n- 1 kg un, 2 su bardağı su, 1 paket maya\n- pekmezli suya batır, susama bula\n- 220 derecede 18 dakika",
   },
   "/root": {"root.txt": FLAGS.root},
@@ -399,7 +399,7 @@ const COMMON = {
     const n = lookup(fs, p); if (!n) return P(`ls: '${target}' bulunamadı`, "err"); if (n.file !== undefined) return P(target);
     const names = Object.keys(n.dir).filter(k => all || !k.startsWith(".")).sort();
     print((all ? ['<span class="p-h">.</span>','<span class="p-h">..</span>'] : []).concat(names.map(k => typeof n.dir[k] === "object" ? `<span class="p-h">${esc(k)}</span>` : (k.startsWith(".") ? `<span class="hl">${esc(k)}</span>` : esc(k)))).join("  ") || "&nbsp;");
-    if (all && p === "/home/ayse" && host !== "kali" && !S.bonus) say("Simit", "Simit gizli bir dosyanın adına patisiyle dokunuyor: <code>.kedi_mamasi</code>");
+    if (all && p === "/home/ayse" && host !== "kali" && !S.bonus) say("Loki", "Loki gizli bir dosyanın adına patisiyle dokunuyor: <code>.loki_mamasi</code>");
   },
   cd: (a) => { const fs = host === "kali" ? KALI : TGT, p = resolve(cwd, a[1]);
     if (host !== "kali" && user !== "root" && p.startsWith("/root")) return P(`cd: ${a[1]}: Erişim reddedildi`, "err");
@@ -533,7 +533,7 @@ function hint(){
     : !S.sudol ? `Yönetici olarak neleri çalıştırabildiğine bak: sudo -l`
     : !S.root ? `find, -exec ile program çalıştırabilir (GTFOBins): sudo find . -exec /bin/sh \\; -quit`
     : !S.rootFlag ? `cat /root/root.txt`
-    : !S.bonus ? `Gizli dosyalar 'ls -a' ile görünür. /home/ayse'ye bak. (Ya da Simit'e tıkla.)`
+    : !S.bonus ? `Gizli dosyalar 'ls -a' ile görünür. /home/ayse'ye bak. (Ya da Loki'ye tıkla.)`
     : `Hepsini buldun. Artık bu odanın writeup'ını yazabilirsin.`;
   print(`<span class="warn">ipucu:</span> ${esc(h)}`);
 }
@@ -544,7 +544,7 @@ function got(k){
   if (S[map[k]]) return; S[map[k]] = true;
   document.getElementById("f-" + k).classList.add("got");
   [660, 880, 1320].forEach((f,i) => setTimeout(() => beep(f,.12,.035,"sine"), i*120));
-  say("Flag bulundu", { user:"user.txt tamam. Şimdi sıra root'ta.", root:"root.txt tamam! Oda çözüldü.", bonus:"Simit'in mamasını buldun. Bonus flag senin." }[k]);
+  say("Flag bulundu", { user:"user.txt tamam. Şimdi sıra root'ta.", root:"root.txt tamam! Oda çözüldü.", bonus:"Loki'nin mamasını buldun. Bonus flag senin." }[k]);
   if (S.rootFlag && !S.ended) { S.ended = true; setTimeout(showEnd, 1800); }
   else if (S.ended && k === "bonus") setTimeout(showEnd, 1200);
   refresh();
@@ -552,7 +552,7 @@ function got(k){
 function refresh(){
   document.getElementById("steps").innerHTML = STEPS.map(([k,l]) => `<li class="${S[k] ? "done" : ""}">${esc(l)}</li>`).join("");
   const next = STEPS.find(([k]) => !S[k]);
-  document.getElementById("hintline").textContent = S.rootFlag ? (S.bonus ? "Bütün flagleri buldun. Simit gurur duyuyor." : "Oda çözüldü. Bir bonus flag daha var; Simit bir şey saklıyor olabilir.") : next ? "Sıradaki: " + next[1].toLowerCase() : "";
+  document.getElementById("hintline").textContent = S.rootFlag ? (S.bonus ? "Bütün flagleri buldun. Loki gurur duyuyor." : "Oda çözüldü. Bir bonus flag daha var; Loki bir şey saklıyor olabilir.") : next ? "Sıradaki: " + next[1].toLowerCase() : "";
 }
 function openNote(){ refresh(); document.getElementById("note").classList.add("on"); }
 function closeModals(){ document.querySelectorAll(".modal").forEach(m => m.classList.remove("on")); }
@@ -566,7 +566,7 @@ function showEnd(){
   const mins = Math.max(1, Math.round((Date.now() - S.start) / 60000));
   document.getElementById("endFlags").textContent = `${n}/3 flag`;
   document.getElementById("endText").innerHTML = `Süre: ${mins} dakika · ipucu: ${S.hints}<br>` +
-    (S.bonus ? "Bütün flagleri buldun. Simit klavyeden kalkmaya razı." : "Bir bonus flag daha var. Gizli dosyalar <code>ls -a</code> ile görünür; ya da Simit'e sor.") +
+    (S.bonus ? "Bütün flagleri buldun. Loki klavyeden kalkmaya razı." : "Bir bonus flag daha var. Gizli dosyalar <code>ls -a</code> ile görünür; ya da Loki'ye sor.") +
     "<br>Bu gece öğrendiklerin: port taraması, robots.txt, açık bırakılmış yedekler, base64, SSH ve <code>sudo find</code> ile yetki yükseltme.";
   document.getElementById("end").classList.add("on");
 }

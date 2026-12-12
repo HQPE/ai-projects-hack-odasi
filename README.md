@@ -1,6 +1,6 @@
 # Hack Odası
 
-Saat 01:12. Odanda bir CTF makinesi çözüyorsun: masada bilgisayar, yanında soğuyan çay ve klavyenin dibinde uyuyan gri bir kedi. Tarayıcıda oynanan küçük bir piksel oyun.
+Saat 01:12. Odanda bir CTF makinesi çözüyorsun: masada bilgisayar, yanında soğuyan çay ve klavyenin dibinde uyuyan gri kedim Loki. Tarayıcıda oynanan küçük bir piksel oyun.
 
 ### ▶ [Tarayıcıda oyna](https://hqpe.github.io/ai-projects-hack-odasi/)
 
@@ -13,7 +13,7 @@ Bilgisayara tıklayınca terminal açılır. Hedef makine `10.10.42.7` (Fırın)
 - Terminalde `help` kullanılabilen komutları, `ipucu` sıradaki adımı gösterir.
 - Odadaki eşyalara tıkla: yapışkan not, poster, kitaplık ve hatta çay bardağı küçük ipuçları verir.
 - Defter, nerede kaldığını tutar.
-- Simit (kedi) sunucuya girdikten sonra işe yarar bir şey yapabilir.
+- Loki (kedi) sunucuya girdikten sonra işe yarar bir şey yapabilir. Gerçek hayatta da her gece klavyemin yanında uyuyor.
 
 ![Terminal](docs/terminal.png)
 
